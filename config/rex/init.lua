@@ -44,7 +44,7 @@ ios_bind("ctrl+shift+o", "raptor")
 dofile(os.getenv("HOME") .. "/.config/rex/lua/raptor.lua").setup({
 	zoxide = os.getenv("HOME") .. "/.local/share/mise/shims/zoxide",
 	wt = "/opt/homebrew/bin/wt",
-	git = "/opt/homebrew/bin/git",
+	git = "/usr/bin/git",
 	uuidgen = "/usr/bin/uuidgen",
 })
 rex.bind("cmd+shift+o", "raptor_lua") -- Switch open sessions.
