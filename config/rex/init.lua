@@ -48,6 +48,7 @@ dofile(os.getenv("HOME") .. "/.config/rex/lua/raptor.lua").setup({
 	uuidgen = "/usr/bin/uuidgen",
 })
 rex.bind("cmd+shift+o", "raptor_lua") -- Switch open sessions.
+rex.bind("cmd+p", "raptor_lua_last") -- Toggle to the last Raptor Lua session.
 rex.bind("cmd+shift+n", "raptor_lua_open") -- Zoxide projects / new session.
 rex.bind("ctrl+shift+n", "raptor_lua_worktree_instant") -- Random worktree from HEAD.
 rex.bind("cmd+opt+n", "raptor_lua_worktree_named") -- Prompt for worktree branch name.

@@ -15,11 +15,12 @@ Raptor checkout, binary, resident host, or state files.
 | Shortcut | Action |
 | --- | --- |
 | **⇧⌘O** | Switch open sessions |
+| **⌘P** | Toggle back to the last Raptor Lua session |
 | **⇧⌘N** | Zoxide project list / new session |
 | **⌃⇧N** | Instant worktree with a random branch name |
 | **⌥⌘N** | Worktree with a prompted branch name |
 
-All are three-key chords. Search directly in Rex's native palette; no fzf or
+Search directly in Rex's native palette; no fzf or
 extra query prompt. The session picker never lists directories or creates sessions.
 The project picker shows zoxide's frecency list, excluding known open paths.
 Select a directory, or enter an absolute path, `~/path`, or a path relative to
@@ -32,15 +33,24 @@ from a project can make it appear unopened. The selected directory is validated
 and live paths rechecked before creation; an already open project is switched
 to instead. New sessions teach zoxide.
 
+After a Raptor Lua session switch, press **⌘P** to go back. Press it again to
+return. History is separate for each client and resets on config reload.
+Switches in the Rex sidebar or other plugins do not update this history.
+
 The original Raptor plugin setup/bindings and its iOS review fallback are
 commented out in `init.lua` for rollback. Its files remain installed, but its
-numbered pin shortcuts, last-session, PR, and instant-agent actions are inactive.
-Session pins and worktree creation are provided by the Lua actions described below;
-the other legacy features are not implemented.
+numbered pin shortcuts, PR, and instant-agent actions are inactive.
+The Lua actions provide session pins and worktree creation.
+
+## Close a session
+
+In **⇧⌘O**, choose **Close current session…**, then confirm. This closes the
+current session and stops the programs in all its panes. Cancel returns to the
+session picker.
 
 ## Session pins
 
-In **⇧⌘O**, choose **Manage pins…** at the bottom. The native multi-select picker
+In **⇧⌘O**, choose **Manage pins…**. The native multi-select picker
 starts with saved pins checked. Toggle sessions, then press **⌘Return** to save.
 Save or Cancel returns to the session picker; it does not switch sessions.
 Pinned sessions have a subtle native star and are supplied first, preserving Rex’s

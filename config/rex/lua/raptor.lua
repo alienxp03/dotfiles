@@ -10,6 +10,7 @@ local config = {
 	shell = os.getenv("SHELL") or "/bin/sh",
 }
 local remembered = {}
+local previous_session = {}
 local home = os.getenv("HOME") or ""
 local state_home = os.getenv("XDG_STATE_HOME")
 if not state_home or state_home == "" then
@@ -223,10 +224,28 @@ local function catalog(ctx, mode)
 	return entries
 end
 
-local function select_session(id, window_id)
+local function select_session(ctx, id, window_id)
 	-- Queue on this action's client, rather than invoking a nested CLI action.
 	rex.client.queue("session.select", { session_id = id, window_id = window_id })
+	if ctx.session_id and ctx.session_id ~= id then
+		previous_session[ctx.client_id] = ctx.session_id
+	end
 	return { session_id = id, window_id = window_id }
+end
+local function switch_last(ctx)
+	if ctx.server or not ctx.client_id or not ctx.session_id then
+		return
+	end
+	local id = previous_session[ctx.client_id]
+	if not id or id == ctx.session_id then
+		return
+	end
+	for _, session in ipairs(sessions()) do
+		if session.session_id == id then
+			return select_session(ctx, id)
+		end
+	end
+	previous_session[ctx.client_id] = nil
 end
 local function open_directory(ctx, path)
 	path = canonical(path, cwd(ctx.session_id, ctx.block_id))
@@ -235,7 +254,7 @@ local function open_directory(ctx, path)
 	local existing = open_projects(live)[path:gsub("/+$", "") .. "/"]
 	if existing then
 		remembered[path] = existing
-		return select_session(existing.session_id, existing.window_id)
+		return select_session(ctx, existing.session_id, existing.window_id)
 	end
 	local created = call("session.create", {
 		label = text(basename(path)):sub(1, 128),
@@ -258,7 +277,7 @@ local function open_directory(ctx, path)
 	if not added or not added.ok then
 		warn(err or "could not update zoxide")
 	end
-	return select_session(created.session_id, window_id)
+	return select_session(ctx, created.session_id, window_id)
 end
 local function guard(ctx)
 	if ctx.server then
@@ -318,12 +337,28 @@ local function manage_pins(ctx)
 	save_pins(updated)
 end
 
+local function confirm_close()
+	local choice, why, detail = rex.ui.pick({
+		title = "Close current session?",
+		placeholder = "Closing stops programs in all its panes",
+		items = { { id = "close", title = "Close session" } },
+	})
+	if choice == nil and why ~= "cancelled" then
+		fail(tostring(why) .. " " .. (detail or ""))
+	end
+	if choice == "close" then
+		rex.client.queue("session.close")
+		return true
+	end
+	return false
+end
+
 local function run(ctx, mode)
 	guard(ctx)
 	while true do
 		local entries = catalog(ctx, mode)
 		local rows, by_id = {}, {}
-		local limit = mode == "sessions" and 1999 or 2000
+		local limit = mode == "sessions" and (ctx.session_id and 1998 or 1999) or 2000
 		for index, entry in ipairs(entries) do
 			if index > limit then
 				warn("showing the first " .. limit .. " results")
@@ -341,6 +376,9 @@ local function run(ctx, mode)
 		end
 		if mode == "sessions" then
 			rows[#rows + 1] = { id = "manage-pins", title = "Manage pins…" }
+			if ctx.session_id then
+				rows[#rows + 1] = { id = "close-session", title = "Close current session…" }
+			end
 		end
 		local choice, why, detail = rex.ui.pick({
 			title = mode == "sessions" and "Switch session" or "Open project",
@@ -356,7 +394,10 @@ local function run(ctx, mode)
 		end
 		if mode == "sessions" and choice == "manage-pins" then
 			manage_pins(ctx)
-		-- Return to a fresh session picker after Save or Cancel, without navigation.
+		elseif mode == "sessions" and ctx.session_id and choice == "close-session" then
+			if confirm_close() then
+				return
+			end
 		else
 			if type(choice) == "table" then
 				if mode ~= "projects" then
@@ -373,7 +414,7 @@ local function run(ctx, mode)
 			end
 			for _, session in ipairs(sessions()) do
 				if session.session_id == entry.session_id then
-					return select_session(entry.session_id, entry.window_id)
+					return select_session(ctx, entry.session_id, entry.window_id)
 				end
 			end
 			fail("session has closed; reopen the picker")
@@ -512,7 +553,7 @@ local function create_worktree(ctx, named)
 		fail("session creation returned no identity; inspect Rex before retrying")
 	end
 	local window_id = created.initial_windows and created.initial_windows[1] and created.initial_windows[1].window_id
-	return select_session(created.session_id, window_id)
+	return select_session(ctx, created.session_id, window_id)
 end
 
 rex.action({
@@ -542,6 +583,13 @@ rex.action({
 	run = function(ctx)
 		return run(ctx, "sessions")
 	end,
+})
+rex.action({
+	name = "raptor_lua_last",
+	title = "Raptor Lua: Last Session",
+	category = "Navigate",
+	description = "Toggle back to the session left by the last Raptor Lua switch.",
+	run = switch_last,
 })
 rex.action({
 	name = "raptor_lua_open",

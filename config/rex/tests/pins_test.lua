@@ -130,9 +130,9 @@ local function check(case)
 			pick = function(options)
 				if options.title == "Switch session" then
 					switchers = switchers + 1
-					assert(options.items[#options.items].id == "manage-pins")
+					assert(options.items[#options.items - 1].id == "manage-pins")
 					assert(
-						#options.items == ((case.dead_on_save and submitted) and 3 or 4),
+						#options.items == ((case.dead_on_save and submitted) and 4 or 5),
 						"closed pins must not create rows"
 					)
 					local pins = (switchers == 1 and not case.reloading) and (case.initial or {}) or expected

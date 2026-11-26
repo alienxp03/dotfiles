@@ -15,8 +15,8 @@ local function check(case)
 		log = function() end,
 		client = {
 			queue = function(name, args)
-				assert(name == "session.select")
-				queued[#queued + 1] = args
+				assert(name == "session.select" or name == "session.close")
+				queued[#queued + 1] = args or name
 			end,
 		},
 		call = function(method, args)
@@ -77,6 +77,13 @@ local function check(case)
 		end,
 		ui = {
 			pick = function(options)
+				if options.title == "Close current session?" then
+					assert(case.close and #options.items == 1 and options.items[1].id == "close")
+					return case.close == "confirm" and "close" or nil, "cancelled"
+				end
+				if case.close and picked then
+					return nil, "cancelled"
+				end
 				rows = options.items
 				picked = true
 				assert(#rows <= 2000)
@@ -95,8 +102,9 @@ local function check(case)
 					end
 				else
 					assert(options.title == "Switch session" and options.allow_other == false)
-					assert(#rows == 3 and rows[1].title == "Origin" and rows[1].detail == "Current")
+					assert(#rows == 4 and rows[1].title == "Origin" and rows[1].detail == "Current")
 					assert(rows[3].id == "manage-pins" and rows[3].title == "Manage pins…")
+					assert(rows[4].id == "close-session")
 					assert(rows[2].title == "app" and rows[2].subtitle == nil)
 				end
 				return case.choice, case.why
@@ -115,7 +123,9 @@ local function check(case)
 		assert(#queued == 0)
 	else
 		assert(ok, tostring(result))
-		if case.selected then
+		if case.close == "confirm" then
+			assert(#queued == 1 and queued[1] == "session.close")
+		elseif case.selected then
 			assert(#queued == 1 and queued[1].session_id == case.selected)
 			assert(result.session_id == case.selected)
 			if case.window then
@@ -125,6 +135,17 @@ local function check(case)
 			assert(#queued == 0)
 		end
 	end
+	if case.history then
+		local last = actions.raptor_lua_last
+		local destination = { client_id = ctx.client_id, session_id = case.selected }
+		assert(last({ client_id = "other", session_id = case.selected }) == nil)
+		assert(last(ctx) == nil, "do not switch to the current session")
+		assert(last(destination).session_id == ctx.session_id)
+		assert(last(ctx).session_id == case.selected)
+		live = { live[2] }
+		assert(last(destination) == nil, "do not switch to a closed session")
+		assert(#queued == 3)
+	end
 	assert(creates == (case.creates or 0))
 	if not case.projects then
 		assert(#commands == 0, "switch action must not run zoxide or create directories")
@@ -133,8 +154,10 @@ local function check(case)
 		assert(#rows == case.count)
 	end
 end
-check({ choice = "row:2", selected = "existing" })
+check({ choice = "row:2", selected = "existing", history = true })
 check({ why = "cancelled" })
+check({ choice = "close-session", close = "confirm" })
+check({ choice = "close-session", close = "cancel" })
 check({ why = "busy", error = "busy" })
 check({ choice = "row:2", stale = true, error = "session has closed" })
 check({ choice = { text = "/projects/app" }, error = "choose an open session" })
