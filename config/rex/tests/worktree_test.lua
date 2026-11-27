@@ -40,6 +40,11 @@ local function check(case)
 				"/bin/zsh",
 				branch,
 			}
+			if case.path_prefix then
+				local path = os.getenv("PATH")
+				table.insert(expected, 1, "PATH=" .. case.path_prefix .. (path and path ~= "" and ":" .. path or ""))
+				table.insert(expected, 1, "/usr/bin/env")
+			end
 			assert(#expected == #options.command)
 			for i, word in ipairs(expected) do
 				assert(options.command[i] == word, tostring(options.command[i]))
@@ -124,6 +129,7 @@ local function check(case)
 		wt = "/tool/wt",
 		uuidgen = "/tool/uuidgen",
 		shell = "/bin/zsh",
+		worktree_path_prefix = case.path_prefix,
 	})
 	local run = actions[case.named and "raptor_lua_worktree_named" or "raptor_lua_worktree_instant"]
 	local ok, result = pcall(run, ctx)
@@ -146,7 +152,7 @@ local function check(case)
 end
 check({})
 check({ child_cwd = true })
-check({ named = true })
+check({ named = true, path_prefix = "/test/mise shims" })
 check({ named = true, input = "  feature/test  " })
 check({ named = true, cancel = true })
 check({ named = true, input = "   " })

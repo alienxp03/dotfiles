@@ -83,6 +83,8 @@ visible for inspection—do not retry blindly, since a worktree may already exis
 The new session initially starts in the source repository while Worktrunk runs.
 
 The `wt`, `git`, `uuidgen`, and `shell` setup options accept executable paths.
+`worktree_path_prefix` adds directories to `PATH` before hooks run. This Mac
+adds the mise shims so hooks can find tools such as `pnpm`.
 This Mac’s config uses system Git and `uuidgen`, Homebrew Worktrunk, and
 `$SHELL` (default `/bin/sh`). Git, Worktrunk and `uuidgen` must be installed on the server.
 

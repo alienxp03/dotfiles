@@ -8,6 +8,7 @@ local config = {
 	wt = "wt",
 	uuidgen = "uuidgen",
 	shell = os.getenv("SHELL") or "/bin/sh",
+	worktree_path_prefix = "",
 }
 local remembered = {}
 local previous_session = {}
@@ -517,6 +518,25 @@ local function create_worktree(ctx, named)
 			fail("could not find an unused random branch name")
 		end
 	end
+	local command = {
+		config.wt,
+		"-C",
+		repo,
+		"switch",
+		"--create",
+		"--no-cd",
+		"--base",
+		base,
+		"--execute",
+		config.shell,
+		branch,
+	}
+	if config.worktree_path_prefix ~= "" then
+		-- Hooks run before the interactive shell can activate its tools.
+		local path = os.getenv("PATH")
+		table.insert(command, 1, "PATH=" .. config.worktree_path_prefix .. (path and path ~= "" and ":" .. path or ""))
+		table.insert(command, 1, "/usr/bin/env")
+	end
 	-- Worktrunk owns creation, path templates and approvals. Run it in the new
 	-- terminal, never a hidden rex.exec: hook output/errors stay visible. Only
 	-- success starts a shell in the destination; failed panes remain readable.
@@ -531,19 +551,7 @@ local function create_worktree(ctx, named)
 						cwd = repo,
 						shell = "none",
 						exit = { on_completion = false },
-						command = {
-							config.wt,
-							"-C",
-							repo,
-							"switch",
-							"--create",
-							"--no-cd",
-							"--base",
-							base,
-							"--execute",
-							config.shell,
-							branch,
-						},
+						command = command,
 					},
 				}),
 			},
@@ -606,7 +614,7 @@ function M.setup(options)
 			fail("unknown option " .. tostring(key))
 		end
 		if type(value) ~= "string" or value == "" then
-			fail(key .. " must be an executable name/path")
+			fail(key .. " must be a non-empty string")
 		end
 		config[key] = value
 	end
