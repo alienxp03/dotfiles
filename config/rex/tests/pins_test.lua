@@ -1,6 +1,5 @@
 local original_open, original_rename, original_remove = io.open, os.rename, os.remove
 local path = "/state/rex/pins.json"
-local ctx = { session_id = "a", client_id = "client" }
 local function clone(value)
 	if type(value) ~= "table" then
 		return value
@@ -12,10 +11,11 @@ local function clone(value)
 	return result
 end
 local function check(case)
+	local ctx = { session_id = case.current or "a", client_id = "client" }
 	local actions, files, encoded, queued = {}, {}, {}, {}
 	local saves, switchers, editors, submitted = 0, 0, 0, false
 	if case.initial then
-		encoded.fixture = { version = 1, sessions = case.initial }
+		encoded.fixture = { version = 1, sessions = case.initial, recent = case.recent }
 		files[path] = "fixture"
 	end
 	if case.corrupt then
@@ -137,8 +137,10 @@ local function check(case)
 					)
 					local pins = (switchers == 1 and not case.reloading) and (case.initial or {}) or expected
 					local names = {}
+					local order = case.order or { "a", "b", "c" }
+					if case.reloading and case.navigate then order = case.reload_order or { "b", "a", "c" } end
 					for _, group in ipairs({ true, false }) do
-						for _, id in ipairs({ "a", "b", "c" }) do
+						for _, id in ipairs(order) do
 							if not (id == "b" and case.dead_on_save and submitted) and (pins[id] == true) == group then
 								names[#names + 1] = id
 							end
@@ -148,7 +150,7 @@ local function check(case)
 					for i, id in ipairs(names) do
 						assert(options.items[i].title == titles[id], "stable pinned-first ordering")
 						assert(options.items[i].icon == (pins[id] and "star" or nil), "only pins get stars")
-						assert(options.items[i].detail == (id == "a" and "Current" or nil))
+						assert(options.items[i].detail == (id == ctx.session_id and "Current" or nil))
 					end
 					if case.view_only or case.reloading or switchers > 1 then
 						return case.navigate or nil, "cancelled"
@@ -185,9 +187,12 @@ local function check(case)
 	else
 		assert(ok, tostring(result))
 		if not case.view_only and not case.cancel then
-			assert(saves == 1 and editors == 1 and switchers == 2)
+			assert(saves == (case.navigate and 2 or 1) and editors == 1 and switchers == 2)
 			local stored = encoded[files[path]:gsub("\n$", "")]
 			assert(stored.version == 1)
+			local expected_recent = case.navigate and { "b" } or (case.recent or {})
+			assert(#stored.recent == #expected_recent, "pin editing must preserve history")
+			for i, id in ipairs(expected_recent) do assert(stored.recent[i] == id) end
 			for id in pairs(stored.sessions) do
 				assert(expected[id], "unexpected saved pin")
 			end
@@ -210,6 +215,15 @@ local function check(case)
 	io.open, os.rename, os.remove = original_open, original_rename, original_remove
 end
 check({ view_only = true })
+check({ view_only = true, current = "c" })
+check({ view_only = true, current = "c", initial = { b = true } })
+check({ view_only = true, current = "c", initial = { a = true, c = true } })
+check({ view_only = true, current = "missing" })
+check({ view_only = true, initial = {}, recent = { "c", "b" }, order = { "c", "b", "a" } })
+check({ view_only = true, initial = { a = true }, recent = { "c", "b" }, order = { "c", "b", "a" } })
+check({ view_only = true, initial = { b = true, c = true }, recent = { "c", "b" }, order = { "c", "b", "a" } })
+check({ view_only = true, initial = {}, recent = { "closed", "b" }, order = { "b", "a", "c" } })
+check({ initial = {}, recent = { "c", "b" }, order = { "c", "b", "a" }, selection = { "a" }, expected = { a = true } })
 check({ initial = { b = true }, view_only = true })
 check({ initial = { b = true }, view_only = true, renamed = true })
 check({ initial = { closed = true }, view_only = true })
