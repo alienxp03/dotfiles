@@ -18,14 +18,14 @@ Pi can use any model shown by `pi --list-models`. Prefer `provider/model-id`; a 
 
 | Model                     | Vision | Recommended effort |
 | ------------------------- | ------ | ------------------ |
-| `zai/glm-5.3`             | no     | `max`              |
+| `zai/glm-5.4`             | yes    | `max`              |
 | `zai/glm-5.3-flash`       | yes    | `max`              |
 | `openai-codex/gpt-6-luna` | yes    | `xhigh`            |
 | `openai-codex/gpt-6.2-sol` | yes    | `high`             |
 
 **Thinking budgets:** `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. These map directly to pi thinking levels.
 
-**Vision routing:** The parent's model is `$PI_MODEL`. Inherit it by omitting `model`; the only exception is image input. When the parent model lacks vision (e.g. `zai/glm-5.3`), spawn any subtask that must look at screenshots, images, or rendered UI on `zai/glm-5.3-flash` at `max` effort. Writing UI code is not a vision task — only route subtasks that consume image content.
+**Vision routing:** The parent's model is `$PI_MODEL`. Inherit it by omitting `model`; the only exception is image input. All common picks above support vision, so routing is rarely needed. If a parent model lacks vision, spawn any subtask that must look at screenshots, images, or rendered UI on a vision model such as `zai/glm-5.3-flash` at `max` effort. Writing UI code is not a vision task — only route subtasks that consume image content.
 
 ## Codex Harness
 
