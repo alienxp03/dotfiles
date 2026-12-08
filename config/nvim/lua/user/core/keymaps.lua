@@ -229,7 +229,7 @@ vim.api.nvim_create_user_command("OpenInFinder", function()
   vim.fn.jobstart({ "open", "-R", file }, { detach = true })
 end, {})
 
-local function open_in_external_editor(command, args, label)
+local function open_in_external_app(command, args, label, include_cursor)
   local file = vim.fn.expand("%:p")
   if file == "" then
     vim.notify("No file to open", vim.log.levels.WARN, { title = label })
@@ -240,19 +240,25 @@ local function open_in_external_editor(command, args, label)
     return
   end
 
-  local location = string.format("%s:%d:%d", file, vim.fn.line("."), vim.fn.col("."))
+  if include_cursor then
+    file = string.format("%s:%d:%d", file, vim.fn.line("."), vim.fn.col("."))
+  end
   local command_args = { command }
   vim.list_extend(command_args, args)
-  table.insert(command_args, location)
+  table.insert(command_args, file)
   vim.fn.jobstart(command_args, { detach = true })
 end
 
 vim.api.nvim_create_user_command("OpenInVisualCode", function()
-  open_in_external_editor("code", { "--reuse-window", "--goto" }, "Visual Studio Code")
+  open_in_external_app("code", { "--reuse-window", "--goto" }, "Visual Studio Code", true)
 end, {})
 
 vim.api.nvim_create_user_command("OpenInSublimeText", function()
-  open_in_external_editor("subl", {}, "Sublime Text")
+  open_in_external_app("subl", {}, "Sublime Text", true)
+end, {})
+
+vim.api.nvim_create_user_command("OpenInMarkdownPreview", function()
+  open_in_external_app("markdown-preview", {}, "Markdown Preview")
 end, {})
 
 keymap("n", "<leader>ov", "<cmd>OpenInVisualCode<cr>", opts({ desc = "Open in Visual Studio Code" }))
