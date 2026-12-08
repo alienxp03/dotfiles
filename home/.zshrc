@@ -15,6 +15,15 @@ fpath=("$HOME/.zsh/completions" $fpath)
 typeset -ga _zsh_compdefs=()
 compdef() { _zsh_compdefs+=("${(j: :)${(q)@}}"); }
 _zsh_complete() {
+	# Accept visible ghost text at the end of the buffer before opening completion.
+	if [[ -n $POSTDISPLAY ]] && ((CURSOR == ${#BUFFER} && $+widgets[autosuggest-accept])); then
+		zle autosuggest-accept
+		return
+	fi
+	# Do not append stale ghost text to the completed path.
+	if (($+widgets[autosuggest-clear])); then
+		zle autosuggest-clear
+	fi
 	if ((${+_zsh_compdefs})); then
 		unfunction compdef
 		autoload -Uz compinit
@@ -36,9 +45,9 @@ _zsh_complete() {
 		local fzf_tab="$plugin_root/https-COLON--SLASH--SLASH-github.com-SLASH-Aloxaf-SLASH-fzf-tab/fzf-tab.plugin.zsh"
 		[[ ! -r $fzf_tab ]] || source "$fzf_tab"
 		[[ ! -s $HOME/.bun/_bun ]] || source "$HOME/.bun/_bun"
-		# fzf-tab changes Tab when loaded. Keep our suggestion-first binding.
-		bindkey -M viins '^I' _zsh_suggest_or_complete
-		bindkey -M emacs '^I' _zsh_suggest_or_complete
+		# fzf-tab changes Tab when loaded. Keep the same completion binding.
+		bindkey -M viins '^I' _zsh_complete
+		bindkey -M emacs '^I' _zsh_complete
 	fi
 	local completion_widget=fzf-tab-complete
 	if (($+widgets[$completion_widget])); then
@@ -48,15 +57,6 @@ _zsh_complete() {
 	fi
 }
 zle -N _zsh_complete
-
-_zsh_suggest_or_complete() {
-	if [[ -n $POSTDISPLAY ]] && ((CURSOR == ${#BUFFER})); then
-		zle emacs-forward-word
-	else
-		zle _zsh_complete
-	fi
-}
-zle -N _zsh_suggest_or_complete
 
 # Reuse generated integration definitions until their executable changes.
 _cached_source() {
@@ -96,10 +96,11 @@ bindkey -M viins '^?' backward-delete-char
 bindkey -M viins '^H' backward-delete-char
 bindkey -M viins '^[f' forward-word
 bindkey -M viins '^[b' backward-word
-bindkey -M viins '^I' _zsh_suggest_or_complete
-bindkey -M emacs '^I' _zsh_suggest_or_complete
-bindkey -M viins '^[[Z' _zsh_complete
-bindkey -M emacs '^[[Z' _zsh_complete
+# Tab accepts ghost text or completes; Shift+Tab accepts one suggested word.
+bindkey -M viins '^I' _zsh_complete
+bindkey -M emacs '^I' _zsh_complete
+bindkey -M viins '^[[Z' emacs-forward-word
+bindkey -M emacs '^[[Z' emacs-forward-word
 
 # Use Mise's global Atuin executable directly. Its stable symlink follows
 # upgrades and avoids running the Mise shim for each history operation.
@@ -247,7 +248,11 @@ _zsh_plugin_root+=/https-COLON--SLASH--SLASH-github.com-SLASH-zsh-users-SLASH-
 
 source "$HOME/.config/zsh/git-prompt.zsh"
 
-[[ ! -r ${_zsh_plugin_root}zsh-autosuggestions/zsh-autosuggestions.zsh ]] || source "${_zsh_plugin_root}zsh-autosuggestions/zsh-autosuggestions.zsh"
+if [[ -r ${_zsh_plugin_root}zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
+	source "${_zsh_plugin_root}zsh-autosuggestions/zsh-autosuggestions.zsh"
+	# The autosuggestions wrapper clears POSTDISPLAY before calling a widget.
+	ZSH_AUTOSUGGEST_IGNORE_WIDGETS+=(_zsh_complete)
+fi
 # Syntax highlighting must load after widgets and other input plugins.
 [[ ! -r ${_zsh_plugin_root}zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]] || source "${_zsh_plugin_root}zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 unset _zsh_plugin_root
