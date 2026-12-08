@@ -1,10 +1,14 @@
 # Rex configuration
 
+**Active:** Lua-only session picker on **⌃⌘O** (`raptor_lua`), alongside the
+original rich Swift picker on **⇧⌘O** (`raptor_full_picker`).
+
 - `init.lua`: keybindings and integrations.
 - `lua/raptor.lua`: standalone native session/project launcher.
 - `tests/raptor_test.lua`: session/project regression tests.
 - `tests/worktree_test.lua`: worktree action regression tests.
 - `tests/pins_test.lua`: persistent session-pin regression tests.
+- `tests/recency_test.lua`: persistent session-history regression tests.
 
 Mise dotfiles links `init.lua` and `lua/` into `~/.config/rex/` separately,
 leaving installed plugins untouched. The Lua launcher does not depend on the
@@ -14,11 +18,14 @@ Raptor checkout, binary, resident host, or state files.
 
 | Shortcut | Action |
 | --- | --- |
-| **⇧⌘O** | Switch open sessions |
-| **⌘P** | Toggle back to the last Raptor Lua session |
-| **⇧⌘N** | Zoxide project list / new session |
-| **⌃⇧N** | Instant worktree with a random branch name |
-| **⌥⌘N** | Worktree with a prompted branch name |
+| **⌃⌘O** | Lua: switch open sessions |
+| **⇧⌘O** | Swift: full picker |
+| **⇧⌘N** | Swift: create-worktree form |
+| **⌃⇧N** | Swift: instant Pi worktree |
+
+The Lua project and worktree actions remain available by name in the command
+palette (`raptor_lua_open`, `raptor_lua_worktree_instant`, and
+`raptor_lua_worktree_named`), without dedicated shortcuts.
 
 Search directly in Rex's native palette; no fzf or
 extra query prompt. The session picker never lists directories or creates sessions.
@@ -33,28 +40,30 @@ from a project can make it appear unopened. The selected directory is validated
 and live paths rechecked before creation; an already open project is switched
 to instead. New sessions teach zoxide.
 
-After a Raptor Lua session switch, press **⌘P** to go back. Press it again to
-return. History is separate for each client and resets on config reload.
-Switches in the Rex sidebar or other plugins do not update this history.
+The original Raptor plugin setup/bindings and iOS review fallback are active.
+The Lua launcher keeps its own pins.
 
-The original Raptor plugin setup/bindings and its iOS review fallback are
-commented out in `init.lua` for rollback. Its files remain installed, but its
-numbered pin shortcuts, PR, and instant-agent actions are inactive.
-The Lua actions provide session pins and worktree creation.
+After a Lua session switch, run `raptor_lua_last` from the command palette to
+switch back. Run it again to return. This toggle is separate for each client
+and resets when Rex reloads the config.
 
 ## Close a session
 
-In **⇧⌘O**, choose **Close current session…**, then confirm. This closes the
+In **⌃⌘O**, choose **Close current session…**, then confirm. This closes the
 current session and stops the programs in all its panes. Cancel returns to the
 session picker.
 
 ## Session pins
 
-In **⇧⌘O**, choose **Manage pins…**. The native multi-select picker
+In **⌃⌘O**, choose **Manage pins…**. The native multi-select picker
 starts with saved pins checked. Toggle sessions, then press **⌘Return** to save.
 Save or Cancel returns to the session picker; it does not switch sessions.
-Pinned sessions have a subtle native star and are supplied first, preserving Rex’s
-original order within pinned/unpinned groups. Rex still controls search scoring.
+Pinned sessions have a subtle native star and are supplied first. Within pinned
+and unpinned groups, sessions selected through Raptor Lua appear most recently
+selected first; untracked sessions retain Rex's order. History persists across
+config reloads in the same state file as pins. Opening/cancelling the picker does
+not change history, and switches made outside Raptor Lua are not tracked. History
+save failures warn without preventing navigation. Rex still controls search scoring.
 There is no extra shortcut or inline pin handler.
 
 Pins live in `$XDG_STATE_HOME/rex/raptor-pins.json`, defaulting to
@@ -103,4 +112,5 @@ make test-rex
 rex config reload
 ```
 
-No Raptor build or installation is required.
+The Lua launcher requires no Raptor build or installation. The enabled Swift
+bindings still require the original Raptor plugin and binary.

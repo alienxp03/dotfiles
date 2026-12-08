@@ -4,7 +4,7 @@ rex.bind("shift+cmd+k", "session.switch")
 
 -- raptor: START
 dofile(os.getenv("HOME") .. "/.config/rex/raptor/init.lua").setup({ open_animation = false })
-rex.bind("cmd+shift+o", "raptor")
+rex.bind("cmd+shift+o", "raptor_full_picker") -- Original rich Mac picker, not the palette experiment.
 rex.bind("cmd+shift+n", "raptor_worktree_new")
 rex.bind("ctrl+shift+n", "raptor_worktree_agent")
 rex.bind("cmd+p", "raptor_session_last")
@@ -38,8 +38,7 @@ ios_bind("ctrl+shift+o", "raptor")
 
 -- raptor: END
 
---[=[ Native Lua launcher disabled while Raptor is active.
--- All shortcuts use three keys; no Raptor binary.
+-- Native Lua launcher alongside the Swift picker; no Raptor binary.
 dofile(os.getenv("HOME") .. "/.config/rex/lua/raptor.lua").setup({
 	zoxide = os.getenv("HOME") .. "/.local/share/mise/shims/zoxide",
 	wt = "/opt/homebrew/bin/wt",
@@ -47,12 +46,7 @@ dofile(os.getenv("HOME") .. "/.config/rex/lua/raptor.lua").setup({
 	worktree_path_prefix = os.getenv("HOME") .. "/.local/share/mise/shims",
 	uuidgen = "/usr/bin/uuidgen",
 })
-rex.bind("cmd+shift+o", "raptor_lua") -- Switch open sessions.
-rex.bind("cmd+p", "raptor_lua_last") -- Toggle to the last Raptor Lua session.
-rex.bind("cmd+shift+n", "raptor_lua_open") -- Zoxide projects / new session.
-rex.bind("ctrl+shift+n", "raptor_lua_worktree_instant") -- Random worktree from HEAD.
-rex.bind("cmd+opt+n", "raptor_lua_worktree_named") -- Prompt for worktree branch name.
-]=]
+rex.bind("cmd+ctrl+o", "raptor_lua") -- Switch open sessions.
 
 -- Move between panes with the Neovim-style home row.
 rex.bind("ctrl+h", "pane.focus.left")

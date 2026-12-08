@@ -148,10 +148,22 @@ local function load_pins()
 			fail("invalid pin state; inspect " .. config.pins_file)
 		end
 	end
-	return state.sessions
+	local recent = state.recent or {}
+	if type(recent) ~= "table" then
+		fail("invalid session history; inspect " .. config.pins_file)
+	end
+	local seen = {}
+	for index, id in pairs(recent) do
+		if type(index) ~= "number" or index < 1 or index % 1 ~= 0 or index > #recent
+			or type(id) ~= "string" or seen[id] then
+			fail("invalid session history; inspect " .. config.pins_file)
+		end
+		seen[id] = true
+	end
+	return state.sessions, recent
 end
-local function save_pins(pins)
-	local payload, encode_error = rex.json.encode({ version = 1, sessions = pins })
+local function save_pins(pins, recent)
+	local payload, encode_error = rex.json.encode({ version = 1, sessions = pins, recent = recent or {} })
 	if not payload then
 		fail("cannot encode pins: " .. tostring(encode_error))
 	end
@@ -178,11 +190,24 @@ local function save_pins(pins)
 		fail("cannot save pins: " .. tostring(rename_error))
 	end
 end
-local function session_entries(ctx, live, pins)
-	local entries = {}
-	-- Stable partition, not a sort by label: preserve Rex's order within each group.
+local function session_entries(ctx, live, pins, recent)
+	local entries, ordered, ranks = {}, {}, {}
+	for index, id in ipairs(recent or {}) do
+		ranks[id] = index
+	end
+	for index, session in ipairs(live) do
+		ordered[index] = { session = session, index = index }
+	end
+	-- Most recently selected first; unknown sessions retain Rex's order.
+	table.sort(ordered, function(a, b)
+		local ar, br = ranks[a.session.session_id] or math.huge, ranks[b.session.session_id] or math.huge
+		if ar ~= br then return ar < br end
+		return a.index < b.index
+	end)
+	-- Pins remain ahead of unpinned sessions; recency orders both groups.
 	for _, pinned_group in ipairs({ true, false }) do
-		for _, session in ipairs(live) do
+		for _, item in ipairs(ordered) do
+			local session = item.session
 			local pinned = pins[session.session_id] == true
 			if pinned == pinned_group then
 				entries[#entries + 1] = {
@@ -228,9 +253,20 @@ end
 local function select_session(ctx, id, window_id)
 	-- Queue on this action's client, rather than invoking a nested CLI action.
 	rex.client.queue("session.select", { session_id = id, window_id = window_id })
-	if ctx.session_id and ctx.session_id ~= id then
+	if ctx.client_id and ctx.session_id and ctx.session_id ~= id then
 		previous_session[ctx.client_id] = ctx.session_id
 	end
+	-- Persist only explicit navigation, never merely opening/cancelling a picker.
+	-- History is best effort: a storage failure must not undo navigation.
+	local ok, err = pcall(function()
+		local pins, recent = load_pins()
+		local updated = { id }
+		for _, previous in ipairs(recent or {}) do
+			if previous ~= id and #updated < 2000 then updated[#updated + 1] = previous end
+		end
+		save_pins(pins, updated)
+	end)
+	if not ok then warn("could not save session history: " .. tostring(err)) end
 	return { session_id = id, window_id = window_id }
 end
 local function switch_last(ctx)
@@ -292,12 +328,13 @@ local function guard(ctx)
 	end
 end
 local function manage_pins(ctx)
-	local live, pins = sessions(), load_pins()
+	local live = sessions()
+	local pins, recent = load_pins()
 	if #live > 2000 then
 		fail("too many sessions to edit pins in one native picker")
 	end
 	local rows, offered = {}, {}
-	for _, entry in ipairs(session_entries(ctx, live, pins)) do
+	for _, entry in ipairs(session_entries(ctx, live, pins, recent)) do
 		offered[entry.session_id] = true
 		rows[#rows + 1] = {
 			id = entry.session_id,
@@ -335,7 +372,9 @@ local function manage_pins(ctx)
 			updated[id] = true
 		end
 	end
-	save_pins(updated)
+	-- Re-read history: another action may have navigated while this prompt was open.
+	local _, latest_recent = load_pins()
+	save_pins(updated, latest_recent)
 end
 
 local function confirm_close()
