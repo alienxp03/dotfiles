@@ -2,13 +2,14 @@
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-6.2-sol",
   "defaultThinkingLevel": "medium",
-  "lastChangelogVersion": "1.6.1",
+  "lastChangelogVersion": "1.8.0",
   "collapseChangelog": true,
   "packages": [
     "npm:pi-web-access",
     "npm:@ff-labs/pi-fff",
     "npm:pi-vim",
-    "npm:@juicesharp/rpiv-ask-user-question"
+    "npm:@juicesharp/rpiv-ask-user-question",
+    "npm:codex-computer-use-mcp"
   ],
   "skills": [
     "~/.codex/skills",
@@ -20,6 +21,9 @@
   "steeringMode": "all",
   "enableInstallTelemetry": false,
   "theme": "github-dark-default",
+  "themes": [
+    "~/.dotfiles/pi/static-themes/github-dark-default.json"
+  ],
   "quietStartup": true,
   "tuiMode": "regular",
   "showHardwareCursor": true,

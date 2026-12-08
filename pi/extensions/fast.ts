@@ -1,7 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
-  let fast = true;
+  let fast = false;
 
   pi.on("session_start", (_event, ctx) => {
     ctx.ui.setStatus("fast", fast && ctx.model?.provider === "openai-codex" ? "FAST" : undefined);
