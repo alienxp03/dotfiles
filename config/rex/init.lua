@@ -5,7 +5,7 @@ rex.bind("shift+cmd+k", "session.switch")
 -- raptor: START
 dofile(os.getenv("HOME") .. "/.config/rex/raptor/init.lua").setup({ open_animation = false })
 rex.bind("cmd+shift+o", "raptor")
-rex.bind("shift+cmd+n", "raptor_worktree_new")
+rex.bind("cmd+shift+n", "raptor_worktree_new")
 rex.bind("ctrl+shift+n", "raptor_worktree_agent")
 rex.bind("cmd+p", "raptor_session_last")
 
@@ -75,10 +75,13 @@ rex.bind("cmd+b", "client.sidebar.toggle")
 -- Toggle zoom on the focused pane.
 rex.bind("cmd+shift+f", "pane.zoom")
 
--- Review code with tuicr in a floating pane over the active window
--- (ported from herdr's prefix+t / prefix+shift+i popups).
-local function tuicr_layer(ctx, command)
-	-- Start in the focused pane's working directory, like herdr's popups.
+-- Run a terminal tool in a floating pane over the active window.
+local function terminal_layer(ctx, label, command)
+	if not ctx.session_id then
+		return false
+	end
+
+	-- Start in the focused pane's working directory.
 	local cwd
 	if ctx.block_id then
 		local ok, proc = pcall(rex.call, "block.method", {
@@ -107,7 +110,7 @@ local function tuicr_layer(ctx, command)
 		layout = {
 			block = {
 				flavor = "com.superlogical.terminal.shell",
-				label = "tuicr",
+				label = label,
 				options = options,
 			},
 		},
@@ -115,13 +118,36 @@ local function tuicr_layer(ctx, command)
 	return true
 end
 
--- Ctrl+T: review the working tree.
-rex.bind("ctrl+t", function(ctx)
-	if not ctx.session_id then
-		return false
-	end
-	return tuicr_layer(ctx, { "tuicr", "--working-tree" })
+-- Cmd+Shift+I: find a conversation and switch to its live Rex pane.
+rex.bind("cmd+shift+i", function(ctx)
+	return terminal_layer(ctx, "Pesh", {
+		"env",
+		"PESH_SWITCH_COMMAND=" .. os.getenv("HOME") .. "/.dotfiles/config/rex/jump",
+		"PESH_REX_CLIENT=" .. (ctx.client_id or ""),
+		"pesh",
+		"-g",
+		"--switch",
+	})
 end)
+
+rex.action({
+	name = "task_home_review",
+	title = "Review Task Home",
+	category = "Navigate",
+	run = function(ctx)
+		if not ctx.session_id or not ctx.block_id then
+			return false
+		end
+		return terminal_layer(ctx, "tuicr", {
+			"/usr/bin/env",
+			"REX_SESSION=" .. ctx.session_id,
+			"REX_BLOCK=" .. ctx.block_id,
+			os.getenv("HOME") .. "/.local/bin/task-home",
+			"review",
+		})
+	end,
+})
+rex.bind("ctrl+t", "task_home_review")
 
 -- Ctrl+Shift+T: review the branch's open PR.
 rex.bind("ctrl+shift+t", function(ctx)
@@ -135,10 +161,7 @@ rex.bind("ctrl+shift+t", function(ctx)
 			end
 		end
 	end
-	if not ctx.session_id then
-		return false
-	end
-	return tuicr_layer(ctx, {
+	return terminal_layer(ctx, "tuicr", {
 		"sh",
 		"-c",
 		'n="$(gh pr view --json number --jq .number)" && exec tuicr pr "$n" || { echo "no open PR for this branch"; exit 1; }',
@@ -161,3 +184,12 @@ if resh_lua and resh_bin then
 	rex.exec.start({ resh_dir .. "/resh", "service", "start" }, { detach = true, stdout = false, stderr = false })
 end
 -- <<< resh <<<
+
+-- >>> leaf >>>
+-- Managed by `leaf rex install`; `leaf rex uninstall` removes it.
+-- plugin: 8468371fdc7c964f
+dofile("/Users/azuan.zairein/.config/rex/plugins/leaf/init.lua").setup({
+	bin = { "/Users/azuan.zairein/.local/bin/leaf" },
+})
+-- open: idle classic
+-- <<< leaf <<<

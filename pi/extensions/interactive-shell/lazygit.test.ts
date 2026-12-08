@@ -18,7 +18,7 @@ const hook = registerHooks({
 const { default: install } = await import("../interactive-shell.ts");
 hook.deregister();
 
-function harness(t, { idle = true, pending = false, changeWorktree = false, confirm = true, busyOnConfirm = false, rex = false, rexFailure = false, waitCode = 0, ghCode = 0 } = {}) {
+function harness(t, { idle = true, pending = false, changeWorktree = false, confirm = true, busyOnConfirm = false, rex = false, rexFailure = false, waitCode = 0, ghCode = 0, pinned = true, pickCheckout = true, tuicrAvailable = true, inlineStatus = 0 } = {}) {
 	const savedEnv = { ...process.env };
 	if (rex) {
 		process.env.REX_SESSION = "session:test";
@@ -39,6 +39,7 @@ function harness(t, { idle = true, pending = false, changeWorktree = false, conf
 	const rexCalls = [];
 	const notices = [];
 	const confirmations = [];
+	const checkoutChoices = [];
 	const switches = [];
 	const commands = new Map();
 	const shortcuts = new Map();
@@ -48,7 +49,7 @@ function harness(t, { idle = true, pending = false, changeWorktree = false, conf
 	t.mock.method(childProcess.default, "spawnSync", (shell, args, options) => {
 		calls.push({ shell, args, options });
 		if (changeWorktree) writeFileSync(options.env.LAZYGIT_NEW_DIR_FILE, `${selected}\n`);
-		return { status: 0 };
+		return { status: inlineStatus };
 	});
 	const stdoutWrite = process.stdout.write.bind(process.stdout);
 	t.mock.method(process.stdout, "write", (text, ...args) => text === "\x1b[2J\x1b[H" ? true : stdoutWrite(text, ...args));
@@ -63,6 +64,14 @@ function harness(t, { idle = true, pending = false, changeWorktree = false, conf
 		exec: async (command, args, options) => {
 			rexCalls.push({ command, args, options });
 			if (command === "gh") return { code: ghCode, stdout: "42\n", stderr: ghCode ? "No current PR" : "" };
+			if (command === "/usr/bin/which") {
+				assert.deepEqual(args, ["tuicr"]);
+				return { code: tuicrAvailable ? 0 : 1, stdout: tuicrAvailable ? "/mise/bin/tuicr\n" : "", stderr: "" };
+			}
+			if (command.endsWith("/task-home")) {
+				const found = args[0] === "list" || pinned;
+				return { code: found ? 0 : 1, stdout: found ? `${selected}\n` : "", stderr: "" };
+			}
 			assert.equal(command, "rex");
 			if (rexFailure) return { code: 1, stderr: "Rex unavailable", stdout: "" };
 			if (args[0] === "block") return { code: 0, stdout: JSON.stringify({ block: { window_id: "window:pi" } }) };
@@ -85,6 +94,7 @@ function harness(t, { idle = true, pending = false, changeWorktree = false, conf
 		sessionManager: { getSessionFile: () => source },
 		ui: {
 			notify: (message, level) => notices.push({ message, level }),
+			select: async (_title, choices) => { checkoutChoices.push(choices); return pickCheckout ? selected : undefined; },
 			custom: factory => new Promise(done => factory({ stop() {}, start() {}, requestRender() {} }, {}, {}, done)),
 			confirm: async (...args) => { confirmations.push(args); if (busyOnConfirm) idle = false; return confirm; },
 		},
@@ -94,11 +104,12 @@ function harness(t, { idle = true, pending = false, changeWorktree = false, conf
 			return { cancelled: false };
 		},
 	};
-	return { calls, rexCalls, notices, confirmations, switches, messages, source, selected,
+	return { calls, rexCalls, notices, confirmations, checkoutChoices, switches, messages, source, selected, cwd: root,
 		run: () => commands.get("lazygit-session").handler("", ctx),
 		shortcut: () => shortcuts.get("ctrl+g").handler(ctx),
 		neovim: () => shortcuts.get("ctrl+q").handler(ctx),
 		tuicr: (pr = false) => shortcuts.get(pr ? "ctrl+shift+t" : "ctrl+t").handler(ctx),
+		tuicrCommand: () => commands.get("tuicr").handler("", ctx),
 		bash: command => events.get("user_bash")({ command }, ctx) };
 }
 
@@ -230,15 +241,43 @@ test("Neovim reports Rex errors and allows retry", async t => {
 	assert.equal(h.calls.length, 0);
 });
 
-test("both tuicr shortcuts use Rex floats", async t => {
+test("Ctrl+T opens tuicr inline at the task home; PR review still uses a Rex float", async t => {
 	const h = harness(t, { rex: true, idle: false });
 	await h.tuicr();
 	await h.tuicr(true);
-	assert.equal(h.calls.length, 0);
+	assert.equal(h.calls.length, 1);
+	assert.deepEqual(h.calls[0].args, ["-c", "tuicr --working-tree"]);
+	assert.equal(h.calls[0].options.cwd, h.selected);
 	const layers = h.rexCalls.filter(call => call.args.includes("session.new_layer"));
-	assert.equal(layers.length, 2);
-	assert.deepEqual(JSON.parse(layers[0].args.at(-1)).layout.block.options.command, ["tuicr", "--working-tree"]);
-	assert.deepEqual(JSON.parse(layers[1].args.at(-1)).layout.block.options.command, ["tuicr", "pr", "42"]);
+	assert.equal(layers.length, 1);
+	const pr = JSON.parse(layers[0].args.at(-1)).layout.block.options;
+	assert.deepEqual(pr.command, ["/mise/bin/tuicr", "pr", "42"]);
+	assert.equal(pr.cwd, h.cwd);
+});
+
+test("/tuicr uses the same task home as Ctrl+T", async t => {
+	const h = harness(t, { rex: true });
+	await h.tuicrCommand();
+	assert.equal(h.calls[0].options.cwd, h.selected);
+});
+
+test("Ctrl+T offers a checkout picker when there is no pin", async t => {
+	const h = harness(t, { rex: true, pinned: false });
+	await h.tuicr();
+	assert.deepEqual(h.checkoutChoices, [[h.cwd, h.selected, "Enter another checkout path…"]]);
+	assert.equal(h.calls[0].options.cwd, h.selected);
+});
+
+test("cancelling the checkout picker does not open tuicr", async t => {
+	const h = harness(t, { rex: true, pinned: false, pickCheckout: false });
+	await h.tuicr();
+	assert.equal(h.calls.length, 0);
+});
+
+test("Ctrl+T reports a failed inline launch", async t => {
+	const h = harness(t, { rex: true, inlineStatus: 127 });
+	await h.tuicr();
+	assert.match(h.notices[0].message, /status 127/);
 });
 
 test("tuicr shortcuts preserve inline behavior outside Rex", async t => {
@@ -255,14 +294,22 @@ test("tuicr shortcuts preserve inline behavior outside Rex", async t => {
 test("tuicr rejects failed PR lookup without opening a float", async t => {
 	const h = harness(t, { rex: true, ghCode: 1 });
 	await h.tuicr(true);
-	assert.equal(h.rexCalls.length, 1);
+	assert.equal(h.rexCalls.some(call => call.args.includes("session.new_layer")), false);
 	assert.match(h.notices[0].message, /No current PR/);
+});
+
+test("PR review reports a missing tuicr binary without opening a float", async t => {
+	const h = harness(t, { rex: true, tuicrAvailable: false });
+	await h.tuicr(true);
+	assert.equal(h.rexCalls.some(call => call.args.includes("session.new_layer")), false);
+	assert.match(h.notices[0].message, /tuicr was not found on Pi's PATH/);
 });
 
 test("tuicr shortcuts share a duplicate-open guard", async t => {
 	const h = harness(t, { rex: true });
 	await Promise.all([h.tuicr(), h.tuicr(true)]);
-	assert.equal(h.rexCalls.filter(call => call.args.includes("session.new_layer")).length, 1);
+	assert.equal(h.calls.length, 1);
+	assert.equal(h.rexCalls.some(call => call.args.includes("session.new_layer")), false);
 });
 
 test("bang nvim and lazygit no longer receive automatic interactive handling", async t => {

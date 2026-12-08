@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Open Codex app threads or jump to a unique live Rex scrollback match."""
+
+import concurrent.futures
+import json
+import os
+import re
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+
+def rex(*args):
+    result = subprocess.run(
+        ("rex", "--autostart=false", "--timeout=3s", *args),
+        capture_output=True, text=True, errors="replace", timeout=5,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"rex {args[0]} failed")
+    return result.stdout
+
+
+def words(text):
+    return " ".join(re.findall(r"[^\W_]+", text.casefold()))
+
+
+def fingerprints(messages):
+    marks = set()
+    for message in messages:
+        # Use one line per turn. Tokenizing tolerates wrapping and Markdown.
+        lines = [words(line) for line in message["text"].splitlines()]
+        line = max(lines, default="", key=len)
+        mark = " ".join(line.split()[:12])
+        if len(mark) >= 24:
+            marks.add(f" {mark} ")
+    return marks
+
+
+def live_match(target, source, marks):
+    session, _, block = target
+    scope = ("-s", session, "-b", block)
+    status = json.loads(rex("block", "call", *scope, "program_status"))
+    owners = {
+        record.get("owner", {}).get("pid")
+        for record in status.get("records", [])
+        if (record.get("effective_app") or record.get("app")) == source
+    }
+    if not owners:
+        return False
+    process = json.loads(rex("block", "call", *scope, "process"))
+    pid = (process.get("foreground") or {}).get("pid")
+    if pid is None or pid not in owners:
+        return False
+    capture = rex("capture", *scope, "--trim", "--unwrap")
+    history = f" {words(capture[-512_000:])} "
+    return sum(mark in history for mark in marks) >= 2
+
+
+def locate_live(source, native_id):
+    if not native_id:
+        return []
+    local = Path.home() / ".local/libexec/pesh/rexume"
+    # Prefer the local locate build until the installed Rexume ships the command.
+    commands = (str(local), "rexume") if local.is_file() else ("rexume",)
+    for command in commands:
+        try:
+            result = subprocess.run(
+                (command, "locate", source, native_id),
+                capture_output=True, text=True, timeout=3,
+            )
+            if not result.returncode:
+                matches = json.loads(result.stdout)["matches"]
+                return [(m["session_id"], m["window_id"], m["block_id"]) for m in matches]
+        except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
+            continue
+    return []
+
+
+def jump(selection):
+    source = selection["source"]
+    if source == "codex" and selection.get("origin") == "app":
+        try:
+            thread_id = uuid.UUID(selection["id"])
+        except (KeyError, ValueError) as error:
+            raise RuntimeError("no valid Codex thread ID") from error
+        result = subprocess.run(
+            ("open", f"codex://threads/{thread_id}"),
+            capture_output=True, text=True, timeout=5,
+        )
+        if result.returncode:
+            raise RuntimeError(result.stderr.strip() or "could not open the Codex app")
+        return
+    matches = locate_live(source, selection.get("id"))
+    if not matches:
+        matches = scan_live(source, selection["messages"])
+    if not matches:
+        raise RuntimeError("no live Rex pane matched this conversation")
+    if len(matches) != 1:
+        raise RuntimeError("multiple live Rex panes matched; none selected")
+    session, window, block = matches[0]
+    current = os.getenv("REX_SESSION")
+    client = os.getenv("PESH_REX_CLIENT")
+    if session != current and not client:
+        apps = [app["client_id"] for app in json.loads(rex("client", "ls", "--json"))["clients"]
+                if (app.get("info") or {}).get("kind") == "app"]
+        if len(apps) != 1:
+            raise RuntimeError("cannot select a Rex app")
+        client = apps[0]
+    rex("focus", "-s", session, block)
+    if session != current:
+        rex("-C", client, "do", "session.select", f"session_id={session}", f"window_id={window}")
+
+
+def scan_live(source, messages):
+    marks = fingerprints(messages)
+    if len(marks) < 2:
+        raise RuntimeError("not enough transcript text to match a Rex pane")
+    sessions = json.loads(rex("ls", "--json"))["sessions"]
+    own_block = os.getenv("REX_BLOCK")
+    targets = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        ids = [s["session_id"] for s in sessions]
+        listings = pool.map(lambda s: json.loads(rex("block", "ls", "-s", s, "--json")), ids)
+        for session, listing in zip(ids, listings):
+            for block in listing["blocks"]:
+                if (block.get("window_id") and block["block_id"] != own_block
+                        and block.get("creator_name") == "com.superlogical.terminal"):
+                    targets.append((session, block["window_id"], block["block_id"]))
+        hits = pool.map(lambda t: live_match(t, source, marks), targets)
+        return [target for target, hit in zip(targets, hits) if hit]
+
+
+if __name__ == "__main__":
+    try:
+        jump(json.load(sys.stdin))
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+        sys.exit(str(error))

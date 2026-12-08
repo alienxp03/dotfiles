@@ -1,2 +1,5 @@
 # Preview the selected file as the file-list cursor moves.
 single_file_view = true
+
+# Quit from review mode with q.
+q_quits = true

@@ -22,7 +22,8 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import {
 	SessionManager,
 	type ExtensionAPI,
@@ -138,6 +139,7 @@ async function runInteractiveCommand(
 	command: string,
 	ctx: ExtensionContext,
 	env: NodeJS.ProcessEnv = process.env,
+	cwd = ctx.cwd,
 ): Promise<number | null> {
 	return ctx.ui.custom<number | null>((tui, _theme, _kb, done) => {
 		// Stop TUI to release terminal
@@ -150,7 +152,7 @@ async function runInteractiveCommand(
 		const shell = process.env.SHELL || "/bin/sh";
 		const result = spawnSync(shell, ["-c", command], {
 			stdio: "inherit",
-			cwd: ctx.cwd,
+			cwd,
 			env,
 		});
 
@@ -195,7 +197,6 @@ async function runRexTerminal(pi: ExtensionAPI, ctx: ExtensionContext, command: 
 		if (result.code !== 0) ctx.ui.notify(result.stderr || `${label} closed or exited unsuccessfully.`, "warning");
 		return result.code;
 	} finally {
-		// Also safe when the user already closed the floating terminal.
 		await rex(["api", "call", "-s", session, "session.close_layer", JSON.stringify({ layer_id: layer.layer_id })]);
 	}
 }
@@ -223,6 +224,29 @@ async function runLazyGit(pi: ExtensionAPI, ctx: ExtensionCommandContext): Promi
 	} finally {
 		rmSync(tempDir, { recursive: true, force: true });
 	}
+}
+
+async function getReviewCheckout(pi: ExtensionAPI, ctx: ExtensionContext): Promise<string | undefined> {
+	const taskHome = join(homedir(), ".local/bin/task-home");
+	const run = (args: string[]) => pi.exec(taskHome, args, { cwd: ctx.cwd, timeout: 5000 });
+	const pin = await run(["get"]);
+	if (pin.code === 0) return pin.stdout.replace(/\n$/, "");
+
+	const result = await run(["list"]);
+	const checkouts = [ ...new Set([ ctx.cwd, ...result.stdout.split("\n").filter(isAbsolute) ]) ];
+	const enterPath = "Enter another checkout path…";
+	const choice = await ctx.ui.select("Review checkout", [ ...checkouts, enterPath ]);
+	if (!choice) return undefined;
+	if (choice !== enterPath) return choice;
+
+	const input = await ctx.ui.input("Git checkout path");
+	if (!input) return undefined;
+	const path = input.startsWith("~/") ? join(homedir(), input.slice(2)) : resolve(ctx.cwd, input);
+	const saved = await run(["set", path]);
+	if (saved.code !== 0) throw new Error(saved.stderr || "Could not set task home.");
+	const selected = await run(["get"]);
+
+	return selected.code === 0 ? selected.stdout.replace(/\n$/, "") : undefined;
 }
 
 export default function (pi: ExtensionAPI) {
@@ -289,26 +313,38 @@ export default function (pi: ExtensionAPI) {
 		if (ctx.mode !== "tui" || tuicrOpen) return;
 		tuicrOpen = true;
 		try {
-			if (process.env.REX_SESSION && process.env.REX_BLOCK) {
-				let command = ["tuicr", "--working-tree"];
-				if (pr) {
-					const result = await pi.exec("gh", ["pr", "view", "--json", "number", "--jq", ".number"], { cwd: ctx.cwd });
-					const number = result.stdout.trim();
-					if (result.code !== 0 || !/^\d+$/.test(number)) {
-						throw new Error(result.stderr || "Could not find the current PR.");
-					}
-					command = ["tuicr", "pr", number];
-				}
-				await runRexTerminal(pi, ctx, command, pr ? "tuicr PR" : "tuicr working tree");
-			} else {
-				await runInteractiveCommand(pr ? 'tuicr pr "$(gh pr view --json number --jq .number)"' : "tuicr --working-tree", ctx);
+			const inRex = Boolean(process.env.REX_SESSION && process.env.REX_BLOCK);
+			if (!pr) {
+				const cwd = inRex ? await getReviewCheckout(pi, ctx) : ctx.cwd;
+				if (!cwd) return;
+				const status = await runInteractiveCommand("tuicr --working-tree", ctx, process.env, cwd);
+				if (status !== 0) ctx.ui.notify(`tuicr exited (status ${status ?? "unknown"}).`, "warning");
+				return;
 			}
+			if (!inRex) {
+				await runInteractiveCommand('tuicr pr "$(gh pr view --json number --jq .number)"', ctx);
+				return;
+			}
+			const binary = await pi.exec("/usr/bin/which", ["tuicr"], { cwd: ctx.cwd });
+			const executable = binary.stdout.replace(/\n$/, "");
+			if (binary.code !== 0 || !isAbsolute(executable)) throw new Error("tuicr was not found on Pi's PATH.");
+			const result = await pi.exec("gh", ["pr", "view", "--json", "number", "--jq", ".number"], { cwd: ctx.cwd });
+			const number = result.stdout.trim();
+			if (result.code !== 0 || !/^\d+$/.test(number)) {
+				throw new Error(result.stderr || "Could not find the current PR.");
+			}
+			await runRexTerminal(pi, ctx, [executable, "pr", number], "tuicr PR");
 		} catch (error) {
 			ctx.ui.notify(`tuicr: ${String(error)}`, "error");
 		} finally {
 			tuicrOpen = false;
 		}
 	}
+	pi.registerCommand("tuicr", {
+		description: "Review working tree in tuicr",
+		handler: async (_args, ctx) => openTuicr(ctx, false),
+	});
+
 	pi.registerShortcut("ctrl+t", {
 		description: "Review working tree in tuicr",
 		handler: async (ctx) => openTuicr(ctx, false),
