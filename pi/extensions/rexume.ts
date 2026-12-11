@@ -1,6 +1,7 @@
-// Written by `rexume install` and kept current by the rexume daemon; `rexume uninstall` removes it.
+// Local copy of Rexume 0.1.40's Pi extension. Omit the installer marker so the daemon keeps this fix.
+// An explicit `rexume install` can overwrite this file.
 import { execFile } from "node:child_process";
-import { appendFileSync, type FSWatcher, mkdirSync, readdirSync, readFileSync, renameSync, statSync, watch } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, watch } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -31,7 +32,7 @@ function recordLength(file: string | undefined): number | undefined {
 const signals = ["SIGTERM", "SIGHUP"] as const;
 
 export default function (pi: ExtensionAPI) {
-  let watcher: FSWatcher | undefined;
+  let stopWatching: (() => void) | undefined;
   let signalled: NodeJS.Signals | undefined;
   // Pi's own handlers, registered before any session starts, end Pi; this one only notes the signal.
   const note = (signal: NodeJS.Signals) => {
@@ -65,13 +66,14 @@ export default function (pi: ExtensionAPI) {
       }),
     );
 
-    watcher?.close();
-    watcher = undefined;
+    stopWatching?.();
+    stopWatching = undefined;
     for (const signal of signals) process.off(signal, note);
     // Outside a Rex pane nothing reports the session, so no restore would read its end.
     if (ctx.mode === "tui" && process.env.REX_BLOCK) for (const signal of signals) process.on(signal, note);
     if (ctx.mode !== "tui") return;
     const inbox = join(inboxRoot, id.replaceAll("/", "_"));
+    const reportedErrors = new Set<string>();
     const drain = () => {
       let names: string[];
       try {
@@ -79,13 +81,17 @@ export default function (pi: ExtensionAPI) {
       } catch {
         return;
       }
-      for (const name of names.filter((n) => n.endsWith(".json"))) {
+      const pendingNames = new Set(names.filter((name) => name.endsWith(".json")));
+      for (const name of reportedErrors) {
+        if (!pendingNames.has(name)) reportedErrors.delete(name);
+      }
+      for (const name of pendingNames) {
         const pending = join(inbox, name);
         const accepted = pending.replace(/\.json$/, ".accepted");
         try {
           const { text } = JSON.parse(readFileSync(pending, "utf8"));
-          // Claiming the file before sending keeps a message from reaching Pi twice; a message Pi
-          // refused goes back for the next change.
+          // Claim the file before sending to prevent duplicate delivery.
+          // If Pi refuses the message, return it to the inbox for another attempt.
           renameSync(pending, accepted);
           try {
             pi.sendMessage({ customType: "rexume", content: text, display: true }, { triggerTurn: true, deliverAs: "followUp" });
@@ -93,17 +99,29 @@ export default function (pi: ExtensionAPI) {
             renameSync(accepted, pending);
             throw error;
           }
+          reportedErrors.delete(name);
         } catch (error) {
-          if (ctx.hasUI) ctx.ui.notify(`rexume could not deliver message ${name}: ${error}`, "warning");
+          if (ctx.hasUI && !reportedErrors.has(name)) {
+            reportedErrors.add(name);
+            ctx.ui.notify(`rexume could not deliver message ${name}: ${error}`, "warning");
+          }
         }
       }
     };
     try {
       mkdirSync(inbox, { recursive: true, mode: 0o700 });
-      // An `error` event nothing handles would end the process.
-      watcher = watch(inbox, drain).on("error", (error) => {
-        if (ctx.hasUI) ctx.ui.notify(`rexume stopped watching its inbox for messages: ${error}`, "warning");
-      });
+      if (process.platform === "darwin") {
+        // Closing a native directory watcher can block Pi's main thread during reload.
+        const poll = setInterval(drain, 500);
+        poll.unref();
+        stopWatching = () => clearInterval(poll);
+      } else {
+        // An `error` event nothing handles would end the process.
+        const watcher = watch(inbox, drain).on("error", (error) => {
+          if (ctx.hasUI) ctx.ui.notify(`rexume stopped watching its inbox for messages: ${error}`, "warning");
+        });
+        stopWatching = () => watcher.close();
+      }
     } catch (error) {
       if (ctx.hasUI) ctx.ui.notify(`rexume cannot watch its inbox for messages: ${error}`, "warning");
       return;
@@ -112,8 +130,8 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("session_shutdown", (event, ctx) => {
-    watcher?.close();
-    watcher = undefined;
+    stopWatching?.();
+    stopWatching = undefined;
     for (const signal of signals) process.off(signal, note);
     // One write per line to a file opened for appending, so rexume reads each line whole or not yet.
     // Another Pi may have the same session open, so the line names this process.
