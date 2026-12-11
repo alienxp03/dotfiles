@@ -13,7 +13,9 @@
   ],
   "skills": [
     "~/.codex/skills",
-    "-skills/grill-me"
+    "-skills/grill-me",
+    "~/workspace/projects/pstack-upstream/pstack/skills/bro",
+    "~/workspace/projects/pstack-upstream/pstack/skills/unslop"
   ],
   "terminal": {
     "showImages": false
@@ -32,7 +34,7 @@
     "openai-codex/gpt-6.2-sol",
     "openai-codex/gpt-6-luna"
   ],
-  "hideThinkingBlock": false,
+  "hideThinkingBlock": true,
   "doubleEscapeAction": "none",
   "extensions": [],
   "extensionChangelogVersions": {
