@@ -351,9 +351,21 @@ export class SubagentActivityWidget implements Component {
       .getFocusedComponent?.();
   }
 
+  private isPreview = (snap: SubagentSnapshot) =>
+    this.previewIds.has(snap.id) || snap.status === "running";
+
+  hasPreviews(): boolean {
+    return this.view.list().some(this.isPreview);
+  }
+
+  dismissSettledPreviews(): void {
+    this.previewIds.clear();
+    this.scheduleRender();
+  }
+
   private previews() {
     return this.view.list()
-      .filter((snap) => this.previewIds.has(snap.id) || snap.status === "running")
+      .filter(this.isPreview)
       .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   }
 
@@ -395,7 +407,7 @@ export class SubagentActivityWidget implements Component {
     const snapshots = this.view.list();
     const added = snapshots.filter((snap) => !this.seenIds.has(snap.id));
     if (added.length > 0) {
-      // Only a spawn retires settled previews; ordinary updates keep them.
+      // A spawn replaces older settled previews; ordinary updates keep them.
       this.previewIds = new Set([
         ...snapshots.filter((snap) => snap.status === "running").map((snap) => snap.id),
         ...added.map((snap) => snap.id),

@@ -4,7 +4,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { SubagentSnapshot } from "./src/domain.ts";
 import { SubagentActivityWidget } from "./src/ui/activity.ts";
 
-test("prompts hide the preview until a new spawn, without restoring settled history", async () => {
+test("prompts keep live previews and dismiss settled history", async () => {
   const snapshots: SubagentSnapshot[] = [];
   const listeners = new Set<() => void>();
   const notify = () => { for (const listener of [...listeners]) listener(); };
@@ -41,6 +41,7 @@ test("prompts hide the preview until a new spawn, without restoring settled hist
   const events = new Map<string, (...args: any[]) => any>();
   const tools = new Map<string, any>();
   let widget: SubagentActivityWidget | undefined;
+  const currentWidget = () => widget;
   let installs = 0;
   const ui = {
     addAutocompleteProvider: () => {},
@@ -70,27 +71,44 @@ test("prompts hide the preview until a new spawn, without restoring settled hist
     await events.get("session_start")!({}, ctx);
     await spawn("first-old");
     await spawn("second-old");
-    assert.deepEqual(reportedRunning, [0, 1, 2]);
+    const originalWidget = widget;
+    assert.ok(originalWidget);
+    await events.get("input")!({ source: "interactive", text: "next question" }, ctx);
+    assert.equal(widget, originalWidget, "a main-chat prompt must not remove the live widget");
+    assert.match(originalWidget.render(100).join("\n"), /first-old[\s\S]*second-old/);
+
+    await spawn("third-old");
+    snapshots[0] = { ...snapshots[0], status: "done" };
+    notify();
+    assert.match(originalWidget.render(100).join("\n"), /first-old/, "recent results stay until the next prompt");
     await events.get("input")!({ source: "interactive", text: "follow up", streamingBehavior: "followUp" }, ctx);
-    assert.equal(widget, undefined);
+    assert.equal(widget, originalWidget, "a queued prompt must also keep the live widget");
+    const liveRows = originalWidget.render(100).join("\n");
+    assert.match(liveRows, /second-old[\s\S]*third-old/);
+    assert.doesNotMatch(liveRows, /first-old|\+1 more/);
+
+    snapshots[1] = { ...snapshots[1], status: "done" };
     notify();
-    assert.equal(widget, undefined, "running updates must not restore the preview");
-    for (let i = 0; i < snapshots.length; i++) snapshots[i] = { ...snapshots[i], status: "done" };
-    notify();
-    assert.equal(widget, undefined, "settlement must not restore the preview");
-    assert.deepEqual(reportedRunning, [0, 1, 2, 0]);
-    await events.get("input")!({ source: "interactive", text: "next task" }, ctx);
-    await spawn("new-agent");
-    assert.deepEqual(reportedRunning, [0, 1, 2, 0, 1]);
-    assert.equal(installs, 2);
-    const rendered = widget!.render(100).join("\n");
-    assert.match(rendered, /new-agent/);
-    assert.doesNotMatch(rendered, /first-old|second-old|\+1 more/);
-    assert.equal(snapshots.length, 3, "history remains available");
-    await events.get("input")!({ source: "extension", text: "automatic result" }, ctx);
-    assert.ok(widget, "automatic messages must not hide the preview");
+    assert.equal(widget, originalWidget, "one agent is still running");
+    assert.doesNotMatch(originalWidget.render(100).join("\n"), /second-old/);
     snapshots[2] = { ...snapshots[2], status: "done" };
     notify();
+    assert.equal(widget, undefined, "the live widget clears when the last agent settles");
+    assert.deepEqual(reportedRunning, [0, 1, 2, 3, 2, 1, 0]);
+    await events.get("input")!({ source: "interactive", text: "next task" }, ctx);
+    await spawn("new-agent");
+    assert.deepEqual(reportedRunning, [0, 1, 2, 3, 2, 1, 0, 1]);
+    assert.equal(installs, 2);
+    const newWidget = currentWidget();
+    assert.ok(newWidget);
+    const rendered = newWidget.render(100).join("\n");
+    assert.match(rendered, /new-agent/);
+    assert.doesNotMatch(rendered, /first-old|second-old|third-old|\+1 more/);
+    assert.equal(snapshots.length, 4, "history remains available");
+    snapshots[3] = { ...snapshots[3], status: "done" };
+    notify();
+    await events.get("input")!({ source: "extension", text: "automatic result" }, ctx);
+    assert.ok(widget, "automatic messages must not hide completed previews");
     await events.get("input")!({ source: "interactive", text: "thanks" }, ctx);
     notify();
     assert.equal(widget, undefined, "a new prompt also hides completed previews");

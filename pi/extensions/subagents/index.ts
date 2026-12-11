@@ -177,8 +177,7 @@ export default function (pi: ExtensionAPI) {
   let sessionContext: ExtensionContext | undefined;
   let ui: ExtensionUIContext | undefined;
   let unsubActivity: (() => void) | undefined;
-  let activityWidgetInstalled = false;
-  let activityWidgetSuppressed = false;
+  let activityWidget: SubagentActivityWidget | undefined;
   let knownActivityIds = new Set<string>();
   let uiPromptOpen = false;
   let directAutocompleteInstalled = false;
@@ -214,6 +213,12 @@ export default function (pi: ExtensionAPI) {
     directAutocompleteInstalled = true;
   };
 
+  const clearActivityWidget = () => {
+    if (!activityWidget) return;
+    ui?.setWidget(ACTIVITY_WIDGET_ID, undefined);
+    activityWidget = undefined;
+  };
+
   const updateActivityWidget = (manager: SubagentManagerShape) => {
     const snapshots = manager.view.list();
     const runningCount = snapshots.filter((snap) => snap.status === "running").length;
@@ -225,31 +230,24 @@ export default function (pi: ExtensionAPI) {
     const previousIds = knownActivityIds;
     knownActivityIds = new Set(snapshots.map((snap) => snap.id));
     const hasNewAgent = snapshots.some((snap) => !previousIds.has(snap.id));
-    if (hasNewAgent) activityWidgetSuppressed = false;
-    if (activityWidgetSuppressed) return;
-    const shouldShow = snapshots.length > 0;
-    if (!shouldShow) {
-      if (activityWidgetInstalled) {
-        ui.setWidget(ACTIVITY_WIDGET_ID, undefined);
-        activityWidgetInstalled = false;
-      }
+    if (runningCount === 0 && !hasNewAgent && !activityWidget?.hasPreviews()) {
+      clearActivityWidget();
       return;
     }
     installDirectAutocomplete(manager);
-    if (activityWidgetInstalled) return;
+    if (activityWidget) return;
 
     const view = manager.view;
-    ui.setWidget(
-      ACTIVITY_WIDGET_ID,
-      (tui, theme) => new SubagentActivityWidget(tui, theme, view, {
+    ui.setWidget(ACTIVITY_WIDGET_ID, (tui, theme) => {
+      activityWidget = new SubagentActivityWidget(tui, theme, view, {
         canFocus: () => !uiPromptOpen,
         open: async (id) => {
           if (sessionContext) await openSubagentTakeover(sessionContext, view, id);
         },
         onError: (error) => ui?.notify(`Could not open subagent: ${String(error)}`, "error"),
-      }, previousIds),
-    );
-    activityWidgetInstalled = true;
+      }, previousIds);
+      return activityWidget;
+    });
   };
 
   const deliverResult = (snap: SubagentSnapshot) => {
@@ -322,11 +320,8 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("input", async (event, ctx) => {
     if (event.source !== "interactive") return;
-    activityWidgetSuppressed = true;
-    if (activityWidgetInstalled) {
-      ui?.setWidget(ACTIVITY_WIDGET_ID, undefined);
-      activityWidgetInstalled = false;
-    }
+    activityWidget?.dismissSettledPreviews();
+    if (!activityWidget?.hasPreviews()) clearActivityWidget();
     const direct = parseDirectSubagentPrompt(event.text);
     if (!direct) return;
 
@@ -376,9 +371,7 @@ export default function (pi: ExtensionAPI) {
     resultDelivery.clear();
     unsubActivity?.();
     unsubActivity = undefined;
-    ui?.setWidget(ACTIVITY_WIDGET_ID, undefined);
-    activityWidgetInstalled = false;
-    activityWidgetSuppressed = false;
+    clearActivityWidget();
     knownActivityIds = new Set();
     directAutocompleteInstalled = false;
     uiPromptOpen = false;
