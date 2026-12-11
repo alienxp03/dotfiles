@@ -204,15 +204,17 @@ async function cloneInRex(
 	ctx: ExtensionCommandContext,
 	direction: Direction,
 	sessionPath: string,
+	blockId: string,
 ): Promise<CloneResult> {
 	const split = await pi.exec(
 		"rex",
 		[
 			"split",
+			// Rex resolves the owning session from the block ID.
 			"-s",
-			process.env.REX_SESSION!,
+			blockId,
 			"-b",
-			process.env.REX_BLOCK!,
+			blockId,
 			`--split=${direction === "top" ? "above" : direction === "bottom" ? "below" : direction}`,
 			"--ratio",
 			"35",
@@ -340,11 +342,12 @@ export default function (pi: ExtensionAPI) {
 		}
 		const { direction, latest } = options;
 
-		const rex = Boolean(process.env.REX_SESSION || process.env.REX_BLOCK);
-		if (rex && (!process.env.REX_SESSION || !process.env.REX_BLOCK)) {
-			ctx.ui.notify("/kclone could not find the current Rex session and block", "error");
+		const rexBlock = process.env.REX_BLOCK;
+		if (process.env.REX_SESSION && !rexBlock) {
+			ctx.ui.notify("/kclone could not find the current Rex block (REX_BLOCK is not set)", "error");
 			return;
 		}
+		const rex = Boolean(rexBlock);
 		const herdr = !rex && process.env.HERDR_ENV === "1";
 		if (herdr && !process.env.HERDR_PANE_ID) {
 			ctx.ui.notify("/kclone could not find the current Herdr pane", "error");
@@ -370,8 +373,8 @@ export default function (pi: ExtensionAPI) {
 
 		let cloneResult: CloneResult;
 		try {
-			cloneResult = rex
-				? await cloneInRex(pi, ctx, direction, sessionPath)
+			cloneResult = rexBlock
+				? await cloneInRex(pi, ctx, direction, sessionPath, rexBlock)
 				: herdr
 					? await cloneInHerdr(pi, ctx, direction, sessionPath)
 					: cmux
