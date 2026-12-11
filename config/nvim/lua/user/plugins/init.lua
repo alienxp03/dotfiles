@@ -6,7 +6,6 @@ return {
   { "tpope/vim-sleuth", event = "VeryLazy" }, -- Detect tabstop and shiftwidth automatically
   { "vim-ruby/vim-ruby", ft = "ruby" },
   { "slim-template/vim-slim", ft = "slim" }, -- Rails slim
-  { "dstein64/vim-startuptime", cmd = "StartupTime" }, -- Improve startup time
   { "wakatime/vim-wakatime", event = "VeryLazy" }, -- Wakatime
   {
     "folke/lazydev.nvim",
@@ -17,15 +16,7 @@ return {
       },
     },
   }, -- Neovim development
-  {
-    "christoomey/vim-tmux-navigator",
-    lazy = false,
-    init = function()
-      vim.g.tmux_navigator_no_mappings = 1
-    end,
-  }, -- Keep immediate for tmux integration
   { "tpope/vim-endwise", event = "InsertEnter" },
-  -- { "github/copilot.vim", lazy = false },
   {
     "nvim-tree/nvim-web-devicons",
     lazy = true,

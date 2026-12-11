@@ -25,7 +25,7 @@ keymap("i", "<C-s>", "<esc>:w<cr>", opts())
 -- Quit all
 keymap("n", "<S-q><S-q>", "<cmd>qa<cr>", opts({ desc = "Quit all" }))
 
--- Better window navigation is configured below with Kitty/tmux edge handling.
+-- Better window navigation is configured below with Kitty edge handling.
 
 -- Resize with arrows
 keymap("n", "<C-Up>", ":resize -2<CR>", opts())
@@ -165,13 +165,8 @@ keymap(
   opts({ desc = "Replace current word" })
 )
 
--- Navigate Neovim splits first, then cross the tmux/Kitty boundary at an edge.
-local function navigate_window(direction, tmux_command, kitty_direction)
-  if vim.env.TMUX and vim.env.TMUX ~= "" then
-    vim.cmd(tmux_command)
-    return
-  end
-
+-- Navigate Neovim splits first, then cross the Kitty boundary at an edge.
+local function navigate_window(direction, kitty_direction)
   local previous_window = vim.api.nvim_get_current_win()
   vim.cmd.wincmd(direction)
   if vim.api.nvim_get_current_win() ~= previous_window or not vim.env.KITTY_WINDOW_ID then
@@ -182,22 +177,22 @@ local function navigate_window(direction, tmux_command, kitty_direction)
 end
 
 vim.keymap.set("n", "<C-h>", function()
-  navigate_window("h", "TmuxNavigateLeft", "left")
+  navigate_window("h", "left")
 end, opts())
 vim.keymap.set("n", "<C-j>", function()
-  navigate_window("j", "TmuxNavigateDown", "bottom")
+  navigate_window("j", "bottom")
 end, opts())
 vim.keymap.set("n", "<C-k>", function()
-  navigate_window("k", "TmuxNavigateUp", "top")
+  navigate_window("k", "top")
 end, opts())
 vim.keymap.set("n", "<C-l>", function()
-  navigate_window("l", "TmuxNavigateRight", "right")
+  navigate_window("l", "right")
 end, opts())
 
 -- Terminal applications such as LazyGit run inside Neovim, so Kitty passes
 -- Ctrl-L through to the terminal job instead of handling the window switch.
 vim.keymap.set("t", "<C-l>", function()
-  navigate_window("l", "TmuxNavigateRight", "right")
+  navigate_window("l", "right")
 end, opts({ desc = "Navigate right" }))
 
 -- trouble
