@@ -71,6 +71,26 @@ _cached_source() {
 
 source "$HOME/.config/zsh/init.zsh"
 
+# Keep DataAnnotation proxy credentials and sessions separate from personal Codex.
+codex-da() {
+	env -u OPENAI_API_KEY -u CODEX_API_KEY -u CODEX_ACCESS_TOKEN -u OPENAI_BASE_URL \
+		CODEX_HOME="$HOME/.codex-da" codex "$@"
+}
+
+claude-da() {
+	local config_dir="$HOME/.claude-da"
+	if ! jq -e '.env | (.ANTHROPIC_BASE_URL | startswith("https://")) and
+		(.ANTHROPIC_API_KEY | (length > 0 and . != "PASTE_DATAANNOTATION_KEY_HERE"))' \
+		"$config_dir/settings.json" >/dev/null 2>&1; then
+		print -u2 "Set the DataAnnotation Claude URL and key in $config_dir/settings.json first."
+		return 1
+	fi
+	env -u ANTHROPIC_BASE_URL -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN \
+		-u ANTHROPIC_CUSTOM_HEADERS -u CLAUDE_CODE_OAUTH_TOKEN -u CLAUDE_CODE_USE_BEDROCK \
+		-u CLAUDE_CODE_USE_VERTEX -u CLAUDE_CODE_USE_FOUNDRY \
+		CLAUDE_CONFIG_DIR="$config_dir" claude --setting-sources user "$@"
+}
+
 # A native prompt with the Git branch read from HEAD.
 PROMPT=$'%F{blue}%~%f\n%(?.%F{green}.%F{red})❯%f '
 RPROMPT=''
