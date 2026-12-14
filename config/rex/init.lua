@@ -4,7 +4,7 @@ rex.bind("shift+cmd+k", "session.switch")
 
 -- raptor: START
 dofile(os.getenv("HOME") .. "/.config/rex/raptor/init.lua").setup({ open_animation = false })
-rex.bind("cmd+shift+o", "raptor_full_picker") -- Original rich Mac picker, not the palette experiment.
+rex.bind("cmd+shift+o", "raptor") -- Native Mac picker.
 rex.bind("cmd+shift+n", "raptor_worktree_new")
 rex.bind("ctrl+shift+n", "raptor_worktree_agent")
 rex.bind("cmd+p", "raptor_session_last")
