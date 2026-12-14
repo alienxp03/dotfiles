@@ -30,7 +30,7 @@
   "tuiMode": "regular",
   "showHardwareCursor": true,
   "enabledModels": [
-    "openai-codex/gpt-6.2-astra",
+    "openai-codex/gpt-6.3-astra",
     "openai-codex/gpt-6.2-sol",
     "openai-codex/gpt-6-luna"
   ],

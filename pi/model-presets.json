@@ -12,9 +12,9 @@
     "thinkingLevel": "medium"
   },
   {
-    "label": "Astra 6.2 · medium",
+    "label": "Astra 6.3 · medium",
     "provider": "openai-codex",
-    "modelId": "gpt-6.2-astra",
+    "modelId": "gpt-6.3-astra",
     "thinkingLevel": "medium"
   }
 ]
