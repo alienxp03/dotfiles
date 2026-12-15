@@ -32,6 +32,7 @@
   "enabledModels": [
     "openai-codex/gpt-6.3-astra",
     "openai-codex/gpt-6.2-sol",
+    "openai-codex/gpt-6.1-terra:xhigh",
     "openai-codex/gpt-6-luna"
   ],
   "hideThinkingBlock": true,
