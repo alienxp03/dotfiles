@@ -6,6 +6,12 @@
     "thinkingLevel": "xhigh"
   },
   {
+    "label": "Terra 6.1 · xhigh",
+    "provider": "openai-codex",
+    "modelId": "gpt-6.1-terra",
+    "thinkingLevel": "xhigh"
+  },
+  {
     "label": "Sol 6.2 · medium",
     "provider": "openai-codex",
     "modelId": "gpt-6.2-sol",
