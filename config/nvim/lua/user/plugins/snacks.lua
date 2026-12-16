@@ -29,6 +29,14 @@ local function format_file_columns(item, picker)
   }
 end
 
+local function find_files()
+  local picker = Snacks.picker.files({ format = format_file_columns })
+  if picker then
+    -- Focus the input before the next key, even if the finder has not returned yet.
+    picker:show()
+  end
+end
+
 return {
   "folke/snacks.nvim",
   lazy = false,
@@ -72,6 +80,7 @@ return {
       win = {
         input = {
           keys = {
+            ["<Esc>"] = { "close", mode = { "n", "i" } },
             ["<C-h>"] = { "toggle_ignored", mode = { "i", "n" } },
           },
         },
@@ -81,9 +90,13 @@ return {
       },
       sources = {
         files = {
-          ignored = true,
+          ignored = false, -- Ctrl-H includes ignored files on demand.
           hidden = true,
           exclude = { "**/.DS_Store", "**/node_modules/**" },
+          layout = {
+            preview = false, -- Alt-P opens the preview on demand.
+            layout = { min_width = 1, min_height = 1 }, -- Fit short or narrow terminal panes.
+          },
         },
         explorer = {
           layout = "default",
@@ -175,20 +188,8 @@ return {
       end,
       desc = "Delete buffer",
     },
-    {
-      "<leader>ff",
-      function()
-        Snacks.picker.files({ format = format_file_columns })
-      end,
-      desc = "Search files",
-    },
-    {
-      "<C-p>",
-      function()
-        Snacks.picker.files({ format = format_file_columns })
-      end,
-      desc = "Search files",
-    },
+    { "<leader>ff", find_files, desc = "Search files" },
+    { "<C-p>", find_files, desc = "Search files" },
     {
       "<leader>fg",
       function()
