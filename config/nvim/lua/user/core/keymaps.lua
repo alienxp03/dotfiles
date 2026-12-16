@@ -23,6 +23,7 @@ keymap("n", "<C-s>", ":w<cr>", opts())
 keymap("i", "<C-s>", "<esc>:w<cr>", opts())
 
 -- Quit all
+keymap("n", "<leader>qq", "<cmd>qa<cr>", opts({ desc = "Quit all" }))
 keymap("n", "<S-q><S-q>", "<cmd>qa<cr>", opts({ desc = "Quit all" }))
 
 -- Better window navigation is configured below with Kitty edge handling.
