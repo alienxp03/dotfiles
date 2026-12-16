@@ -2,7 +2,8 @@
 return {
   "nvim-treesitter/nvim-treesitter",
   branch = "main",
-  lazy = false,
+  event = { "BufReadPre", "BufNewFile", "StdinReadPre" },
+  cmd = { "TSInstall", "TSInstallFromGrammar", "TSUpdate", "TSUninstall", "TSLog" },
   build = ":TSUpdate",
   dependencies = {
     { "nvim-treesitter/nvim-treesitter-textobjects", branch = "main" },

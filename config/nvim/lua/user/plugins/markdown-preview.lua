@@ -1,7 +1,8 @@
 return {
   {
     "MeanderingProgrammer/render-markdown.nvim",
-    event = "VeryLazy",
+    ft = "markdown",
+    cmd = "RenderMarkdown",
     dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-mini/mini.nvim" },
     opts = {
       heading = {

@@ -1,6 +1,14 @@
 return {
   "sindrets/diffview.nvim",
-  event = "VeryLazy",
+  cmd = {
+    "DiffviewOpen",
+    "DiffviewFileHistory",
+    "DiffviewClose",
+    "DiffviewFocusFiles",
+    "DiffviewToggleFiles",
+    "DiffviewRefresh",
+    "DiffviewLog",
+  },
   config = function()
     local actions = require("diffview.actions")
 

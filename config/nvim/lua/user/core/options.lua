@@ -34,13 +34,23 @@ local options = {
   linebreak = true, -- companion to wrap, don't split words
   wildmenu = true, -- wildcard auto-complete by default in command-line
   syntax = "on", -- syntax highlighting
-  spell = true, -- enable spell checking by default
   spelllang = "en_gb", -- use British English spelling
 }
 
 for k, v in pairs(options) do
   vim.opt[k] = v
 end
+
+-- Load the spell dictionary when editing starts, not on the dashboard.
+vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "StdinReadPre", "InsertEnter" }, {
+  group = vim.api.nvim_create_augroup("UserSpell", { clear = true }),
+  callback = function(args)
+    if vim.bo[args.buf].buftype == "" then
+      vim.opt.spell = true
+      return true
+    end
+  end,
+})
 
 -- vim.opt.shortmess = "ilmnrx"                        -- flags to shorten vim messages, see :help 'shortmess'
 vim.opt.shortmess:append("c") -- don't give |ins-completion-menu| messages
