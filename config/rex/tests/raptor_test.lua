@@ -88,7 +88,7 @@ local function check(case)
 				picked = true
 				assert(#rows <= 2000)
 				if case.projects then
-					assert(options.title == "Open project" and options.allow_other == true)
+					assert(options.title == "New Session" and options.allow_other == true)
 					for _, r in ipairs(rows) do
 						assert(r.subtitle and r.icon == nil and r.detail == nil)
 					end

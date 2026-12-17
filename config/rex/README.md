@@ -1,7 +1,8 @@
 # Rex configuration
 
-**Active:** Lua-only session picker on **⌃⌘O** (`raptor_lua`), alongside the
-original rich Swift picker on **⇧⌘O** (`raptor_full_picker`).
+**Active:** Lua session picker on **⇧⌘O** (`raptor_lua`) and Lua project picker
+on **⇧⌘N** (`raptor_lua_open`). The original Swift picker remains available as
+`raptor`.
 
 - `init.lua`: keybindings and integrations.
 - `lua/raptor.lua`: standalone native session/project launcher.
@@ -18,20 +19,20 @@ Raptor checkout, binary, resident host, or state files.
 
 | Shortcut | Action |
 | --- | --- |
-| **⌃⌘O** | Lua: switch open sessions |
-| **⇧⌘O** | Swift: full picker |
-| **⇧⌘N** | Swift: create-worktree form |
+| **⇧⌘O** or **⌃⌘O** | Lua: switch open sessions |
+| **⇧⌘N** | Lua: New Session |
+| **⌥⌘N** or **⌃⌘N** | Raptor: New Session from Current Folder… |
 | **⌃⇧N** | Swift: instant Pi worktree |
 
-The Lua project and worktree actions remain available by name in the command
-palette (`raptor_lua_open`, `raptor_lua_worktree_instant`, and
-`raptor_lua_worktree_named`), without dedicated shortcuts.
+The Lua worktree actions (`raptor_lua_worktree_instant` and
+`raptor_lua_worktree_named`) are available in the command palette only.
 
 Search directly in Rex's native palette; no fzf or
 extra query prompt. The session picker never lists directories or creates sessions.
 The project picker shows zoxide's frecency list, excluding known open paths.
-Select a directory, or enter an absolute path, `~/path`, or a path relative to
-the origin terminal. Only the current session has a right-hand **Current** badge.
+Select a directory and press Return to create a session there. You can also enter
+an absolute path, `~/path`, or a path relative to the origin terminal. Only the
+current session has a right-hand **Current** badge.
 
 Open paths are inferred from terminal working directories across windows/panes,
 plus destinations remembered until config reload. Exact paths, not basenames,
@@ -49,13 +50,13 @@ and resets when Rex reloads the config.
 
 ## Close a session
 
-In **⌃⌘O**, choose **Close current session…**, then confirm. This closes the
+In **⇧⌘O**, choose **Close current session…**, then confirm. This closes the
 current session and stops the programs in all its panes. Cancel returns to the
 session picker.
 
 ## Session pins
 
-In **⌃⌘O**, choose **Manage pins…**. The native multi-select picker
+In **⇧⌘O**, choose **Manage pins…**. The native multi-select picker
 starts with saved pins checked. Toggle sessions, then press **⌘Return** to save.
 Save or Cancel returns to the session picker; it does not switch sessions.
 Pinned sessions have a subtle native star and are supplied first. Within pinned

@@ -4,8 +4,8 @@ rex.bind("shift+cmd+k", "session.switch")
 
 -- raptor: START
 dofile(os.getenv("HOME") .. "/.config/rex/raptor/init.lua").setup({ open_animation = false })
-rex.bind("cmd+shift+o", "raptor") -- Native Mac picker.
-rex.bind("cmd+shift+n", "raptor_worktree_new")
+rex.bind("cmd+opt+n", "raptor_session_new") -- New session in the current folder.
+rex.bind("ctrl+cmd+n", "raptor_session_new") -- Alternate shortcut.
 rex.bind("ctrl+shift+n", "raptor_worktree_agent")
 rex.bind("cmd+p", "raptor_session_last")
 
@@ -46,7 +46,9 @@ dofile(os.getenv("HOME") .. "/.config/rex/lua/raptor.lua").setup({
 	worktree_path_prefix = os.getenv("HOME") .. "/.local/share/mise/shims",
 	uuidgen = "/usr/bin/uuidgen",
 })
-rex.bind("cmd+ctrl+o", "raptor_lua") -- Switch open sessions.
+rex.bind("cmd+shift+o", "raptor_lua") -- Switch open sessions.
+rex.bind("cmd+ctrl+o", "raptor_lua") -- Alternate shortcut.
+rex.bind("cmd+shift+n", "raptor_lua_open") -- New session from a zoxide project.
 
 -- Move between panes with the Neovim-style home row.
 rex.bind("ctrl+h", "pane.focus.left")

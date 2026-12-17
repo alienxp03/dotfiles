@@ -421,7 +421,7 @@ local function run(ctx, mode)
 			end
 		end
 		local choice, why, detail = rex.ui.pick({
-			title = mode == "sessions" and "Switch session" or "Open project",
+			title = mode == "sessions" and "Switch session" or "New Session",
 			placeholder = mode == "sessions" and "Find an open session" or "Find a project or type ~/path",
 			items = rows,
 			allow_other = mode == "projects",
@@ -640,9 +640,9 @@ rex.action({
 })
 rex.action({
 	name = "raptor_lua_open",
-	title = "Raptor Lua: Open Project…",
+	title = "New Session",
 	category = "Navigate",
-	description = "Open a zoxide directory as a session, excluding known open project paths.",
+	description = "Create a session in a zoxide directory, excluding known open project paths.",
 	run = function(ctx)
 		return run(ctx, "projects")
 	end,
