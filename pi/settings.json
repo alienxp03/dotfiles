@@ -1,7 +1,10 @@
 {
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-6.2-sol",
+  "defaultModel": "gpt-6.1-terra",
   "defaultThinkingLevel": "medium",
+  "modelThinkingLevels": {
+    "openai-codex/gpt-6.1-terra": "high"
+  },
   "lastChangelogVersion": "1.10.0",
   "collapseChangelog": true,
   "packages": [
@@ -30,9 +33,9 @@
   "tuiMode": "regular",
   "showHardwareCursor": true,
   "enabledModels": [
+    "openai-codex/gpt-6.1-terra:high",
     "openai-codex/gpt-6.3-astra",
     "openai-codex/gpt-6.2-sol",
-    "openai-codex/gpt-6.1-terra:xhigh",
     "openai-codex/gpt-6-luna"
   ],
   "hideThinkingBlock": true,
